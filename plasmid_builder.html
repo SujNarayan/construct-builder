@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Plasmid Schematic Builder</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; font-size: 13px; background: #f5f4f0; color: #222; min-height: 100vh; padding: 20px; }
+  h1 { font-size: 15px; font-weight: 700; letter-spacing: .08em; color: #444; margin-bottom: 16px; text-transform: uppercase; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 780px; margin: 0 auto 14px; }
+  .card { background: #eeecea; border-radius: 8px; padding: 16px; border: 1px solid #ddd; }
+  .card.full { max-width: 780px; margin: 0 auto 14px; }
+  .section-label { font-size: 10px; font-weight: 700; letter-spacing: .1em; color: #888; text-transform: uppercase; margin-bottom: 8px; }
+  .field-label { font-size: 12px; color: #555; margin-bottom: 4px; margin-top: 10px; }
+
+  input[type=text] { width: 100%; padding: 7px 10px; border: 1px solid #ccc; border-radius: 5px; font-size: 13px; background: white; color: #222; }
+  input[type=text]:focus { outline: none; border-color: #888; }
+
+  .tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; min-height: 26px; }
+  .tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 600; border: 1.5px solid #aaa; background: white; cursor: default; }
+  .tag .swatch { width: 9px; height: 9px; border-radius: 2px; border: 1px solid rgba(0,0,0,.2); flex-shrink: 0; }
+  .tag .rm { cursor: pointer; color: #999; font-size: 13px; line-height: 1; margin-left: 1px; }
+  .tag .rm:hover { color: #333; }
+
+  .add-row { display: flex; gap: 6px; align-items: center; margin-top: 4px; }
+  .add-row input { flex: 1; }
+  .add-row select { flex: 1; padding: 7px 8px; border: 1px solid #ccc; border-radius: 5px; font-size: 12px; background: white; }
+  button { padding: 7px 14px; border: 1px solid #bbb; border-radius: 5px; background: white; font-size: 12px; cursor: pointer; font-weight: 600; color: #333; }
+  button:hover { background: #f0efeb; }
+  button.primary { background: #333; color: white; border-color: #333; }
+  button.primary:hover { background: #555; }
+
+  .check-row { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: #555; }
+
+  .canvas-card { background: white; border-radius: 8px; border: 1px solid #ddd; max-width: 780px; margin: 0 auto 14px; padding: 20px; overflow-x: auto; }
+  #schematic-svg { display: block; min-width: 600px; }
+
+  .actions { max-width: 780px; margin: 0 auto; display: flex; gap: 8px; justify-content: flex-end; }
+
+  .color-swatch-select { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+  .color-opt { width: 18px; height: 18px; border-radius: 3px; border: 2px solid transparent; cursor: pointer; }
+  .color-opt.selected { border-color: #333; }
+</style>
+</head>
+<body>
+
+<!-- Hidden SVG defs - all symbols embedded inline -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" style="display:none" id="svg-defs">
+<defs>
+
+<!-- pCAG -->
+<style>.pcag-1,.pcag-2{fill:#231f20;}.pcag-3{fill:none;stroke:#231f20;}.pcag-2{font-family:ArialMT,Arial;font-size:9px;}</style>
+<symbol id="sym-pCAG" viewBox="0 0 24.68 24.92">
+  <text class="pcag-2" transform="translate(.17 7.72)"><tspan x="0" y="0">pCAG</tspan></text>
+  <polyline class="pcag-3" points=".5 24.92 .5 11.59 13.17 11.59"/>
+  <path class="pcag-1" d="M12.45,11.59l-1.53-2.52.09-.06,4.11,1.63c1.43.32,2.87.63,4.3.95-1.43.32-2.87.63-4.3.95l-4.11,1.63-.09-.04,1.53-2.54Z"/>
+</symbol>
+
+<!-- FRT semicircle -->
+<style>.frt-1{fill:#211e1f;stroke:#211e1f;stroke-width:.5px;}</style>
+<symbol id="sym-FRT" viewBox="0 0 3.93 8.29">
+  <path class="frt-1" d="M0,.25c2.03,0,3.68,1.74,3.68,3.89s-1.65,3.9-3.68,3.9"/>
+</symbol>
+
+<!-- loxP -->
+<style>.loxp-1{fill:#595665;stroke:#211e1f;stroke-width:.5px;}</style>
+<symbol id="sym-loxP" viewBox="0 0 5.23 8.88">
+  <polygon class="loxp-1" points=".25 .56 .27 8.35 4.85 4.61 .25 .56"/>
+</symbol>
+
+<!-- attB -->
+<style>.attb-1{fill:#010101;stroke:#000;stroke-width:.5px;}</style>
+<symbol id="sym-attB" viewBox="0 0 7.2 9.28">
+  <polygon class="attb-1" points=".25 3.2 3.55 3.2 3.55 .67 6.88 4.54 3.54 8.58 3.54 5.91 .25 5.91 .25 3.2"/>
+</symbol>
+
+<!-- STOP -->
+<style>.stop-w{fill:#fff;}.stop-r{fill:#e92429;}</style>
+<symbol id="sym-STOP" viewBox="0 0 7.18 7.18">
+  <polygon class="stop-w" points="2.31 6.68 .5 4.87 .5 2.31 2.31 .5 4.87 .5 6.68 2.31 6.68 4.87 4.87 6.68 2.31 6.68"/>
+  <path class="stop-r" d="M4.66,1l1.52,1.52v2.15l-1.52,1.52h-2.15l-1.52-1.52v-2.15l1.52-1.52h2.15M5.08,0h-2.97L0,2.1v2.97l2.1,2.1h2.97l2.1-2.1v-2.97L5.08,0h0Z"/>
+</symbol>
+
+<!-- tdTomato -->
+<style>.tdt-1{fill:#010101;font-family:ArialMT,Arial;font-size:10px;}.tdt-2{fill:#ed2224;stroke:#221f1f;stroke-width:.5px;}.tdt-3{letter-spacing:-.11em;}</style>
+<symbol id="sym-tdTomato" viewBox="0 0 45.36 13.91">
+  <rect class="tdt-2" x=".25" y=".25" width="44.86" height="13"/>
+  <text class="tdt-1" transform="translate(1.95 10.66)"><tspan x="0" y="0">td</tspan><tspan class="tdt-3" x="8.34" y="0">T</tspan><tspan x="13.34" y="0">omato</tspan></text>
+</symbol>
+
+<!-- EGFP -->
+<style>.egfp-1{letter-spacing:-.02em;}.egfp-2{fill:#010101;font-family:ArialMT,Arial;font-size:6.88px;}.egfp-3{fill:#6cbe45;stroke:#211e1f;stroke-width:.5px;}</style>
+<symbol id="sym-EGFP" viewBox="0 0 24.5 9.44">
+  <rect class="egfp-3" x=".25" y=".25" width="24" height="8.94"/>
+  <text class="egfp-2" transform="translate(2.26 7.03)"><tspan x="0" y="0">EGF</tspan><tspan class="egfp-1" x="14.14" y="0">P</tspan></text>
+</symbol>
+
+<!-- oScarlet -->
+<style>.osc-1{fill:#ed2224;stroke:#221f1f;stroke-width:.5px;}.osc-2{fill:#010101;font-family:ArialMT,Arial;font-size:6.88px;}</style>
+<symbol id="sym-oScarlet" viewBox="0 0 34.51 9.44">
+  <rect class="osc-1" x=".25" y=".25" width="34.01" height="8.94"/>
+  <text class="osc-2" transform="translate(3.84 7.06)"><tspan x="0" y="0">oScarlet</tspan></text>
+</symbol>
+
+<!-- H2B -->
+<style>.h2b-1{fill:#010101;font-family:ArialMT,Arial;font-size:6.88px;}.h2b-2{fill:#cfcccc;stroke:#221f1f;stroke-width:.5px;}</style>
+<symbol id="sym-H2B" viewBox="0 0 17.5 9.46">
+  <rect class="h2b-2" x=".25" y=".25" width="17" height="8.94"/>
+  <text class="h2b-1" transform="translate(1.8 7.23)"><tspan x="0" y="0">H2B</tspan></text>
+</symbol>
+
+<!-- WPRE -->
+<style>.wpre-1{fill:#010101;font-family:ArialMT,Arial;font-size:6.88px;}.wpre-2{fill:#fff;stroke:#211e1f;stroke-width:.5px;}</style>
+<symbol id="sym-WPRE" viewBox="0 0 24.5 9.44">
+  <rect class="wpre-2" x=".25" y=".25" width="24" height="8.94"/>
+  <text class="wpre-1" transform="translate(2.26 7.03)"><tspan x="0" y="0">WPRE</tspan></text>
+</symbol>
+
+<!-- pA -->
+<style>.pa-1{fill:#221f1f;font-family:ArialMT,Arial;font-size:6.19px;}.pa-2{letter-spacing:-.06em;}</style>
+<symbol id="sym-pA" viewBox="0 0 7.6 7.34">
+  <text class="pa-1" transform="translate(.01 5.33) rotate(-.15)"><tspan x="0" y="0">p</tspan><tspan class="pa-2" x="3.44" y="0">A</tspan></text>
+</symbol>
+
+<!-- Flp overlay -->
+<style>
+.flp-a{fill:#221f1f;}.flp-b{fill:#211e1f;}.flp-c{fill:none;stroke:#000;}.flp-d{fill:none;stroke:#221f1f;stroke-width:.7px;}.flp-e{fill:none;stroke:#221f1f;stroke-miterlimit:10;stroke-width:.75px;}.flp-f{fill:#47c7ef;stroke:#211e1f;stroke-width:.75px;}.flp-g{fill:#010101;font-family:ArialMT,Arial;font-size:6px;letter-spacing:-.04em;}.flp-h{fill:#221f1f;font-family:Arial-BoldMT,Arial;font-size:4.13px;font-weight:700;}.flp-i{fill:#221f1f;font-family:ArialMT,Arial;font-size:3.44px;}
+</style>
+<symbol id="sym-Flp" viewBox="0 0 32.91 29.73">
+  <rect class="flp-b" x="0" y="10.93" width="23.13" height=".5"/>
+  <rect class="flp-f" x="7.88" y="7.66" width="12.91" height="6.26"/>
+  <text class="flp-g" transform="translate(9.95 13.28)"><tspan x="0" y="0">Flp</tspan></text>
+  <polyline class="flp-d" points="2.41 11.08 2.41 5.14 7.05 5.14"/>
+  <path class="flp-a" d="M8.51,5.14c-.68.25-1.53.69-2.06,1.15l.41-1.15-.41-1.14c.53.46,1.37.89,2.06,1.14"/>
+  <text class="flp-i" transform="translate(16.86 20.58)"><tspan x="0" y="0">recombine</tspan></text>
+  <path class="flp-e" d="M14.77,23.09c3.15,0,5.8,2.05,6.6,4.85"/>
+  <path class="flp-a" d="M21.63,29.73c-.46-.79-1.17-1.74-1.84-2.29l1.49.27,1.32-.75c-.45.74-.81,1.88-.97,2.77Z"/>
+  <path class="flp-e" d="M14.77,23.09c-3.15,0-5.8,2.05-6.6,4.85"/>
+  <path class="flp-a" d="M7.92,29.73c-.17-.89-.52-2.03-.97-2.77l1.32.75,1.49-.27c-.67.55-1.38,1.5-1.84,2.29Z"/>
+  <line class="flp-e" x1="14.77" y1="15.17" x2="14.77" y2="23.39"/>
+  <text class="flp-h" transform="translate(1.92 3.54)"><tspan x="0" y="0">p1</tspan></text>
+</symbol>
+
+<!-- Cre overlay -->
+<style>
+.cre-a{fill:#221f1f;}.cre-b{fill:#211e1f;}.cre-c{fill:none;stroke:#000;}.cre-d{fill:none;stroke:#221f1f;stroke-width:.7px;}.cre-e{fill:none;stroke:#221f1f;stroke-miterlimit:10;stroke-width:.75px;}.cre-f{fill:#f69322;stroke:#211e1f;stroke-width:.75px;}.cre-g{fill:#221f1f;font-family:ArialMT,Arial;font-size:6px;letter-spacing:-.04em;}.cre-h{fill:#221f1f;font-family:Arial-BoldMT,Arial;font-size:4.13px;font-weight:700;}.cre-i{fill:#221f1f;font-family:ArialMT,Arial;font-size:3.44px;}
+</style>
+<symbol id="sym-Cre" viewBox="0 0 32.91 29.73">
+  <rect class="cre-b" y="10.93" width="23.13" height=".5"/>
+  <rect class="cre-f" x="7.88" y="7.66" width="12.91" height="6.26"/>
+  <text class="cre-g" transform="translate(9.95 13.28)"><tspan x="0" y="0">Cre</tspan></text>
+  <polyline class="cre-d" points="2.41 11.08 2.41 5.14 7.05 5.14"/>
+  <path class="cre-a" d="M8.51,5.14c-.68.25-1.53.69-2.06,1.15l.41-1.15-.41-1.14c.53.46,1.37.89,2.06,1.14"/>
+  <text class="cre-i" transform="translate(16.86 20.58)"><tspan x="0" y="0">recombine</tspan></text>
+  <path class="cre-e" d="M14.77,23.09c3.15,0,5.8,2.05,6.6,4.85"/>
+  <path class="cre-a" d="M21.63,29.73c-.46-.79-1.17-1.74-1.84-2.29l1.49.27,1.32-.75c-.45.74-.81,1.88-.97,2.77Z"/>
+  <path class="cre-e" d="M14.77,23.09c-3.15,0-5.8,2.05-6.6,4.85"/>
+  <path class="cre-a" d="M7.92,29.73c-.17-.89-.52-2.03-.97-2.77l1.32.75,1.49-.27c-.67.55-1.38,1.5-1.84,2.29Z"/>
+  <line class="cre-e" x1="14.77" y1="15.17" x2="14.77" y2="23.39"/>
+  <text class="cre-h" transform="translate(1.92 3.54)"><tspan x="0" y="0">p2</tspan></text>
+</symbol>
+
+</defs>
+</svg>
+
+<!-- UI -->
+<div style="max-width:900px;margin:0 auto 16px;">
+  <h1>Plasmid Schematic Builder</h1>
+</div>
+
+<div class="grid" style="max-width:900px;margin:0 auto 14px;grid-template-columns:1fr 1fr 1fr;">
+
+  <!-- Card 1: Promoter -->
+  <div class="card">
+    <div class="section-label">Promoter</div>
+    <div class="tag-row" id="promoter-tags"></div>
+    <div class="add-row">
+      <select id="promoter-select">
+        <option value="pCAG">pCAG</option>
+      </select>
+      <button onclick="addPromoter()">+ Add</button>
+    </div>
+  </div>
+
+  <!-- Card 2: Recombinase sites -->
+  <div class="card">
+    <div class="section-label">Recombinase Sites</div>
+    <div class="tag-row" id="sites-tags"></div>
+    <div class="add-row">
+      <select id="site-select">
+        <option value="loxP">loxP (Cre)</option>
+        <option value="FRT">FRT (Flp)</option>
+      </select>
+      <button onclick="addSite()">+ Add</button>
+    </div>
+  </div>
+
+  <!-- Card 3: Expression cassette elements -->
+  <div class="card">
+    <div class="section-label">Expression Cassette Elements</div>
+    <div class="tag-row" id="expr-tags"></div>
+    <div class="add-row">
+      <select id="expr-select">
+        <option value="EGFP">EGFP</option>
+        <option value="tdTomato">tdTomato</option>
+        <option value="oScarlet">oScarlet</option>
+      </select>
+      <button onclick="addExpr()">+ Add</button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Second row: Additional elements -->
+<div class="grid" style="max-width:900px;margin:0 auto 14px;grid-template-columns:1fr 1fr 1fr;">
+
+  <!-- Additional elements -->
+  <div class="card">
+    <div class="section-label">Additional Elements</div>
+    <div class="tag-row" id="additional-tags"></div>
+    <div class="add-row">
+      <select id="additional-select">
+        <option value="WPRE">WPRE</option>
+        <option value="H2B">H2B</option>
+        <option value="attB">attB</option>
+      </select>
+      <button onclick="addAdditional()">+ Add</button>
+    </div>
+  </div>
+
+  <!-- Poly-A -->
+  <div class="card">
+    <div class="section-label">Poly-A Signal</div>
+    <div class="check-row" style="margin-top:4px;">
+      <input type="checkbox" id="show-pa" checked onchange="render()">
+      <label for="show-pa">Show pA</label>
+    </div>
+  </div>
+
+  <div class="card" style="background:transparent;border-color:transparent;box-shadow:none;"></div>
+
+</div>
+
+<!-- Overlays card -->
+<div class="card full" style="max-width:900px;margin:0 auto 14px;">
+  <div class="section-label">Recombinase Overlays</div>
+  <div class="tag-row" id="overlay-tags"></div>
+  <div class="add-row">
+    <select id="overlay-recomb-select">
+      <option value="Flp|FRT|p1">Flp (above FRT cassette)</option>
+      <option value="Cre|loxP|p2">Cre (above loxP cassette)</option>
+      <option value="Flp|loxP|p1">Flp (above loxP cassette)</option>
+      <option value="Cre|FRT|p2">Cre (above FRT cassette)</option>
+    </select>
+    <input type="text" id="overlay-prom-override" placeholder="Override promoter label (optional)" style="max-width:220px">
+    <button onclick="addOverlay()">+ Add</button>
+  </div>
+</div>
+
+<!-- Schematic canvas -->
+<div class="canvas-card" style="max-width:900px;margin:0 auto 14px;">
+  <svg id="schematic-svg" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"></svg>
+</div>
+
+<!-- Actions -->
+<div class="actions" style="max-width:900px;margin:0 auto;">
+  <button onclick="downloadSVG()">Download SVG</button>
+  <button class="primary" onclick="render()">&#8635; Refresh</button>
+</div>
+
+<script>
+// ---- State ----
+var promoters  = ["pCAG"];
+var sites      = ["loxP", "FRT"];
+var exprs      = ["EGFP"];
+var additional = ["WPRE"];
+var overlays   = [
+  { recomb: "Flp", prom: "p1", siteType: "FRT"  },
+  { recomb: "Cre", prom: "p2", siteType: "loxP" }
+];
+
+// Natural display dimensions (in SVG user units, scaled up 4x from pt for clarity)
+var SCALE = 4;
+var SYMS = {
+  pCAG:     { w: 24.68*SCALE*0.5,  h: 24.92*SCALE*0.5,  id: "sym-pCAG"     },
+  loxP:     { w: 5.23*SCALE,       h: 8.88*SCALE,        id: "sym-loxP"     },
+  FRT:      { w: 3.93*SCALE,       h: 8.29*SCALE,        id: "sym-FRT"      },
+  attB:     { w: 7.2*SCALE,        h: 9.28*SCALE,        id: "sym-attB"     },
+  STOP:     { w: 8.28*SCALE,       h: 8.28*SCALE,        id: "sym-STOP"     },
+  tdTomato: { w: 45.36*SCALE*0.68, h: 13.91*SCALE*0.68, id: "sym-tdTomato" },
+  EGFP:     { w: 24.5*SCALE,       h: 9.44*SCALE,        id: "sym-EGFP"     },
+  oScarlet: { w: 34.51*SCALE,      h: 9.44*SCALE,        id: "sym-oScarlet" },
+  H2B:      { w: 17.5*SCALE,       h: 9.46*SCALE,        id: "sym-H2B"      },
+  WPRE:     { w: 24.5*SCALE,       h: 9.44*SCALE,        id: "sym-WPRE"     },
+  pA:       { w: 7.6*SCALE,        h: 7.34*SCALE,        id: "sym-pA"       },
+  Flp:      { w: 32.91*SCALE*0.75, h: 29.73*SCALE*0.75,  id: "sym-Flp"      },
+  Cre:      { w: 32.91*SCALE*0.75, h: 29.73*SCALE*0.75, id: "sym-Cre"      }
+};
+
+// FRT uses a different color fill; we use a filter/class override
+var SITE_COLORS = {
+  loxP: "#595665",
+  FRT:  "#e86010",
+  attB: "#333"
+};
+
+// ---- Tag rendering ----
+function makeTag(label, color, onRemove) {
+  var t = document.createElement("span");
+  t.className = "tag";
+  if (color) {
+    var sw = document.createElement("span");
+    sw.className = "swatch";
+    sw.style.background = color;
+    t.appendChild(sw);
+  }
+  t.appendChild(document.createTextNode(label));
+  var rm = document.createElement("span");
+  rm.className = "rm";
+  rm.textContent = " x";
+  rm.onclick = onRemove;
+  t.appendChild(rm);
+  return t;
+}
+
+function renderTags() {
+  // Promoters
+  var pt = document.getElementById("promoter-tags");
+  pt.innerHTML = "";
+  promoters.forEach(function(p, i) {
+    pt.appendChild(makeTag(p, null, function(){ promoters.splice(i,1); renderTags(); render(); }));
+  });
+
+  // Sites
+  var st = document.getElementById("sites-tags");
+  st.innerHTML = "";
+  sites.forEach(function(s, i) {
+    st.appendChild(makeTag(s, SITE_COLORS[s] || "#aaa",
+      (function(idx){ return function(){ sites.splice(idx,1); renderTags(); render(); }; })(i)));
+  });
+
+  // Expressions
+  var et = document.getElementById("expr-tags");
+  et.innerHTML = "";
+  exprs.forEach(function(e, i) {
+    et.appendChild(makeTag(e, null,
+      (function(idx){ return function(){ exprs.splice(idx,1); renderTags(); render(); }; })(i)));
+  });
+
+  // Additional elements
+  var at = document.getElementById("additional-tags");
+  at.innerHTML = "";
+  additional.forEach(function(e, i) {
+    at.appendChild(makeTag(e, null,
+      (function(idx){ return function(){ additional.splice(idx,1); renderTags(); render(); }; })(i)));
+  });
+
+  // Overlays
+  var ot = document.getElementById("overlay-tags");
+  ot.innerHTML = "";
+  overlays.forEach(function(o, i) {
+    ot.appendChild(makeTag(o.prom + " \u2192 " + o.recomb + " (" + o.siteType + ")", null,
+      (function(idx){ return function(){ overlays.splice(idx,1); renderTags(); render(); }; })(i)));
+  });
+}
+
+function addPromoter() {
+  var v = document.getElementById("promoter-select").value;
+  if (promoters.indexOf(v) < 0) promoters.push(v);
+  renderTags(); render();
+}
+function addAdditional() {
+  var v = document.getElementById("additional-select").value;
+  additional.push(v);
+  renderTags(); render();
+}
+function addSite() {
+  var v = document.getElementById("site-select").value;
+  sites.push(v);
+  renderTags(); render();
+}
+function addExpr() {
+  var v = document.getElementById("expr-select").value;
+  exprs.push(v);
+  renderTags(); render();
+}
+function addOverlay() {
+  var val  = document.getElementById("overlay-recomb-select").value; // "Flp|FRT|p1"
+  var parts = val.split("|");
+  var r    = parts[0];
+  var st   = parts[1];
+  var defP = parts[2];
+  var promOverride = document.getElementById("overlay-prom-override").value.trim();
+  var p = promOverride || defP;
+  overlays.push({ recomb: r, prom: p, siteType: st });
+  document.getElementById("overlay-prom-override").value = "";
+  renderTags(); render();
+}
+
+// ---- SVG rendering ----
+var ns = "http://www.w3.org/2000/svg";
+var xl = "http://www.w3.org/1999/xlink";
+
+function useElem(id, x, y, w, h) {
+  var u = document.createElementNS(ns, "use");
+  u.setAttributeNS(xl, "href", "#" + id);
+  u.setAttribute("x", x);
+  u.setAttribute("y", y);
+  u.setAttribute("width", w);
+  u.setAttribute("height", h);
+  return u;
+}
+
+function render() {
+  var svg = document.getElementById("schematic-svg");
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  svg.setAttribute("xmlns:xlink", "http://www.w3.org/1999/xlink");
+
+  var showPA    = document.getElementById("show-pa").checked;
+  var promoter  = promoters.length > 0 ? promoters[0] : null;
+  var GAP       = 6;    // gap between backbone elements
+  var PA_GAP    = 4;    // space before pA
+  var BB_LEFT   = 80;   // backbone extension on the left
+  var BB_RIGHT  = 32;   // backbone extension on the right
+  var backboneY = 80;   // y of backbone within the backbone-row coordinate space
+
+  // ---- Build unique site list ----
+  var uniqueSites = [];
+  sites.forEach(function(s) { if (uniqueSites.indexOf(s) < 0) uniqueSites.push(s); });
+
+  // ---- First pass: compute x positions and cassette bounds ----
+  var elements = [];
+  var cassetteBounds = {};
+  var x = BB_LEFT;
+
+  // pCAG promoter (only if one is selected)
+  if (promoter && SYMS[promoter]) {
+    var pcag = SYMS[promoter];
+    elements.push({ type: promoter, x: x - pcag.w * 0.5, w: pcag.w, h: pcag.h, cy: backboneY - pcag.h / 2 });
+  }
+  x += GAP * 2;
+
+  // Cassettes — loxP and FRT get SITE-STOP-SITE treatment; attB is standalone (placed after pA)
+  uniqueSites.forEach(function(siteType) {
+    if (siteType === "attB") return; // handled after pA
+    var sym  = SYMS[siteType] || SYMS["loxP"];
+    var stop = SYMS["STOP"];
+    var cassX1 = x;
+
+    elements.push({ type: siteType, x: x, w: sym.w, h: sym.h, cy: backboneY });
+    x += sym.w + GAP;
+    elements.push({ type: "STOP", x: x, w: stop.w, h: stop.h, cy: backboneY });
+    x += stop.w + GAP;
+    elements.push({ type: siteType, x: x, w: sym.w, h: sym.h, cy: backboneY });
+    x += sym.w + GAP * 3;
+
+    var cassX2 = x - GAP * 3;
+    cassetteBounds[siteType] = { x1: cassX1, x2: cassX2, centerX: (cassX1 + cassX2) / 2 };
+  });
+
+  // H2B — always first if present, before expression elements
+  if (additional.indexOf("H2B") >= 0) {
+    var h2b = SYMS["H2B"];
+    elements.push({ type: "H2B", x: x, w: h2b.w, h: h2b.h, cy: backboneY });
+    x += h2b.w;
+  }
+
+  // Expression elements (touching)
+  exprs.forEach(function(e) {
+    var sym = SYMS[e];
+    if (!sym) return;
+    elements.push({ type: e, x: x, w: sym.w, h: sym.h, cy: backboneY });
+    x += sym.w;
+  });
+
+  // WPRE — always after expression elements if present
+  if (additional.indexOf("WPRE") >= 0) {
+    var wpre = SYMS["WPRE"];
+    elements.push({ type: "WPRE", x: x, w: wpre.w, h: wpre.h, cy: backboneY });
+    x += wpre.w;
+  }
+  x += GAP;
+
+  // pA — after everything
+  if (showPA) {
+    var pa = SYMS["pA"];
+    var paX = x + PA_GAP;
+    elements.push({ type: "pA", x: paX, w: pa.w, h: pa.h, cy: backboneY - pa.h * 0.7 });
+    x = paX + pa.w + GAP;
+  }
+
+  // attB — standalone after pA if present in additional
+  if (additional.indexOf("attB") >= 0) {
+    var attb = SYMS["attB"];
+    x += GAP * 2;
+    elements.push({ type: "attB", x: x, w: attb.w, h: attb.h, cy: backboneY });
+    x += attb.w + GAP;
+  }
+
+  var totalW = x + BB_RIGHT;
+
+  // ---- Overlay layout ----
+  // The Flp/Cre symbols have arrow tips at the very bottom (y=29.73 native).
+  // We want those tips to land just above the top edge of the STOP octagon.
+  // STOP top edge = offsetY + backboneY - SYMS["STOP"].h/2
+  // So: oy + sym.h = offsetY + backboneY - SYMS["STOP"].h/2 - GAP
+  //     oy = offsetY + backboneY - SYMS["STOP"].h/2 - GAP - sym.h
+  var OV_SYM_H = overlays.length > 0 ? (SYMS["Cre"] ? SYMS["Cre"].h : 0) : 0;
+  var stopTopGap = 4; // pt gap between arrow tips and top of STOP
+
+  // offsetY must be large enough that oy >= 0:
+  // oy = offsetY + backboneY - SYMS["STOP"].h/2 - stopTopGap - sym.h >= 0
+  // => offsetY >= sym.h + SYMS["STOP"].h/2 + stopTopGap - backboneY
+  var offsetY = overlays.length > 0
+    ? Math.max(12, OV_SYM_H + SYMS["STOP"].h / 2 + stopTopGap - backboneY + 8)
+    : 12;
+
+  // tallest cassette element height
+  var maxCassH = 0;
+  uniqueSites.forEach(function(s) {
+    var h = Math.max((SYMS[s] || SYMS["loxP"]).h, SYMS["STOP"].h);
+    if (h > maxCassH) maxCassH = h;
+  });
+
+  // Compute overlay x positions, push apart if overlapping
+  var ovPositions = [];
+  overlays.forEach(function(ov) {
+    var bounds = cassetteBounds[ov.siteType];
+    if (!bounds) return;
+    var sym = SYMS[ov.recomb];
+    if (!sym) return;
+    ovPositions.push({ ov: ov, cx: bounds.centerX, sym: sym });
+  });
+  ovPositions.sort(function(a, b) { return a.cx - b.cx; });
+  for (var i = 1; i < ovPositions.length; i++) {
+    var prev = ovPositions[i-1];
+    var cur  = ovPositions[i];
+    var prevRight = prev.cx + prev.sym.w / 2 + 4;
+    var curLeft   = cur.cx  - cur.sym.w  / 2;
+    if (curLeft < prevRight) cur.cx = prevRight + cur.sym.w / 2;
+  }
+
+  var svgH = offsetY + backboneY + maxCassH / 2 + 16;
+  svg.setAttribute("viewBox", "0 0 " + totalW + " " + svgH);
+  svg.setAttribute("width", "100%");
+  svg.style.maxWidth = (totalW * 1.5) + "px";
+
+  // ---- Draw backbone ----
+  var bbLine = document.createElementNS(ns, "line");
+  bbLine.setAttribute("x1", 0);
+  bbLine.setAttribute("y1", offsetY + backboneY);
+  bbLine.setAttribute("x2", totalW + BB_RIGHT);
+  bbLine.setAttribute("y2", offsetY + backboneY);
+  bbLine.setAttribute("stroke", "#221f1f");
+  bbLine.setAttribute("stroke-width", "2.8");
+  svg.appendChild(bbLine);
+
+  // ---- Draw backbone elements ----
+  elements.forEach(function(el) {
+    var sym = SYMS[el.type];
+    if (!sym) return;
+    var ex = el.x;
+    var ey = offsetY + el.cy - el.h / 2;
+    var u = useElem(sym.id, ex, ey, el.w, el.h);
+    svg.appendChild(u);
+  });
+
+  // ---- Draw overlays ----
+  // Arrow tips are at the bottom of the symbol.
+  // Position so bottom of symbol = top of STOP - stopTopGap
+  ovPositions.forEach(function(op) {
+    var ox = op.cx - op.sym.w / 2;
+    var stopTop = offsetY + backboneY - SYMS["STOP"].h / 2;
+    var oy = stopTop - stopTopGap - op.sym.h;
+    var u = useElem(op.sym.id, ox, oy, op.sym.w, op.sym.h);
+    svg.appendChild(u);
+  });
+}
+
+// ---- Download SVG ----
+function downloadSVG() {
+  var svg = document.getElementById("schematic-svg");
+  // Inline the defs
+  var defs = document.getElementById("svg-defs").innerHTML;
+  var svgStr = svg.outerHTML.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ');
+  // Insert defs before first child
+  svgStr = svgStr.replace(">", ">" + defs.replace(/<style>/g, "<style><![CDATA[").replace(/<\/style>/g, "]]></style>"));
+  var blob = new Blob([svgStr], { type: "image/svg+xml" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "plasmid_schematic.svg";
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ---- Init ----
+renderTags();
+render();
+</script>
+</body>
+</html>
